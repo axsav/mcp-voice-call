@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Call</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="call.css">
+<script type="module" src="call.js"></script>
+</head>
+<body>
+<main id="call" class="call" data-phase="connecting">
+  <header class="bar">
+    <button id="theme" class="theme" type="button" aria-label="Switch theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"/></svg>
+    </button>
+    <details id="voice" class="voice" hidden>
+      <summary>Speech</summary>
+      <div class="panel">
+        <fieldset id="voicebox">
+          <legend>The agent's voice</legend>
+          <ul id="voices" class="voices"></ul>
+        </fieldset>
+        <div id="speech" class="speech"></div>
+        <label class="switch"><input id="ptt" type="checkbox"><span>Push to talk</span></label>
+        <p class="hint">Changes start with the agent's next sentence or your next turn; the wait changes at once.</p>
+      </div>
+    </details>
+  </header>
+
+  <section class="who" aria-labelledby="caller">
+    <div id="lamp" class="lamp" data-line="connecting" aria-hidden="true"><span class="core"></span></div>
+    <h1 id="caller" hidden></h1>
+    <p id="reason" class="reason" hidden></p>
+    <p id="line" class="line" role="status">Connecting…</p>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <button id="retry" class="plain" type="button" hidden>Try again</button>
+    <p id="after" class="hint" hidden>You can close this tab.</p>
+  </section>
+
+  <section id="micbox" class="micbox" aria-label="Microphone">
+    <p id="mic" class="mic" role="alert" hidden></p>
+    <button id="micretry" class="plain" type="button" hidden>Try again</button>
+  </section>
+
+  <section id="moving" class="moving" aria-label="Moving the call">
+    <button id="take" class="answer" type="button" hidden>Take this call</button>
+    <button id="moveto" class="plain" type="button" hidden>Move to phone</button>
+    <button id="moveback" class="plain" type="button" hidden>Move back</button>
+    <div id="movepanel" class="movepanel" hidden>
+      <canvas id="qr" class="qr" width="0" height="0" role="img" aria-label="QR code for the phone"></canvas>
+      <p id="movehint" class="hint"></p>
+    </div>
+  </section>
+
+  <div id="incoming" class="incoming" hidden>
+    <button id="answer" class="answer" type="button" disabled>Answer</button>
+    <button id="decline" class="decline" type="button" disabled>Decline</button>
+  </div>
+
+  <ol id="transcript" class="transcript" aria-label="Transcript" aria-live="polite"></ol>
+
+  <div id="controls" class="controls" hidden>
+    <button id="talk" class="talk" type="button" aria-pressed="false" hidden>Hold to talk</button>
+    <div class="actions">
+      <button id="interrupt" class="action" type="button">Interrupt</button>
+      <button id="mute" class="action" type="button" aria-pressed="false">Mute</button>
+      <button id="hangup" class="action hangup" type="button">Hang up</button>
+    </div>
+    <p id="ptthint" class="hint" hidden>Hold the button or the space bar while you speak.</p>
+  </div>
+</main>
+</body>
+</html>

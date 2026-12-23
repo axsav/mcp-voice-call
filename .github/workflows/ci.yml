@@ -1,0 +1,159 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:  # the release workflow runs these checks on the tagged commit before it publishes
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+      - run: uvx ruff check .
+
+  test-root:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pytest pyyaml
+      - run: python -m pytest tests -q
+
+  # compose.yaml itself must be valid for the Docker version that will run it (the static test is in test-root)
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: docker compose config -q
+      - run: docker compose -f compose.yaml -f compose.cpu.yaml config -q
+      - run: docker compose -f compose.yaml -f compose.network.yaml config -q
+        env:
+          MVC_PUBLIC_URL: https://192.168.1.50:8443
+      - run: docker compose -f compose.yaml -f compose.cpu.yaml -f compose.network.yaml config -q
+        env:
+          MVC_PUBLIC_URL: https://192.168.1.50:8443
+      # the Intel setup needs the render node's group id; any number will do for the check
+      - run: docker compose -f compose.yaml -f compose.intel.yaml config -q
+        env:
+          MVC_RENDER_GID: "990"
+      - run: docker compose -f compose.yaml -f compose.intel.yaml -f compose.network.yaml config -q
+        env:
+          MVC_PUBLIC_URL: https://192.168.1.50:8443
+          MVC_RENDER_GID: "990"
+
+  # the server and the CPU images build on both architectures, arm64 under QEMU as in the release (no push); the GPU
+  # images are built by the release workflow
+  build-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130  # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: server
+          build-contexts: notices=.
+          platforms: linux/amd64,linux/arm64
+          push: false
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: speech/stt
+          file: speech/stt/Dockerfile.cpu
+          build-contexts: notices=.
+          platforms: linux/amd64,linux/arm64
+          push: false
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: speech/tts
+          file: speech/tts/Dockerfile.cpu
+          build-contexts: notices=.
+          platforms: linux/amd64,linux/arm64
+          push: false
+
+  # the Intel images are for amd64 only, so no QEMU; their GPU driver files come from Intel's GitHub releases
+  build-intel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: speech/stt
+          file: speech/stt/Dockerfile.intel
+          build-contexts: notices=.
+          platforms: linux/amd64
+          push: false
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: speech/tts
+          file: speech/tts/Dockerfile.intel
+          build-contexts: notices=.
+          platforms: linux/amd64
+          push: false
+
+  test-stt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+      - run: uv run --python 3.12 --with-requirements requirements-dev.txt pytest -q
+        working-directory: speech/stt
+
+  test-tts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+      - run: uv run --python 3.12 --with-requirements requirements-dev.txt pytest -q
+        working-directory: speech/tts
+
+  test-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+      - run: uv run --python 3.12 pytest -q
+        working-directory: server
+
+  test-client:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+      - run: uv run --python ${{ matrix.python-version }} --with pytest pytest -q
+        working-directory: client
+
+  test-page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: "22"
+      # Run inside the folder: node 22 takes a directory argument for a file, so `node --test page-tests` from the root
+      # finds no tests; in the folder it finds every *.test.mjs.
+      - run: node --test
+        working-directory: page-tests
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: "22"
+      - run: npm i -g @anthropic-ai/claude-code@2.1.345
+      - run: claude plugin validate --strict .

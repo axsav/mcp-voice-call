@@ -1,0 +1,32 @@
+# The proxy of the network version (compose.network.yaml). MVC_PUBLIC_URL and MVC_PUBLIC_HOST come from the
+# environment: the URL as the user set it, the host derived from it by the container's command.
+{
+	# a certificate authority of its own, made on the first start and kept in the caddy-data volume
+	local_certs
+	# never touch a trust store: each device installs the root itself
+	skip_install_trust
+	# the plain-HTTP listener serves the root, it must not redirect to HTTPS
+	auto_https disable_redirects
+	# a client that connects to an IP address sends no name: it still gets this certificate
+	default_sni {$MVC_PUBLIC_HOST}
+	admin off
+}
+
+# The network address: TLS with the local authority, then on to the server. Host goes through as it came: the server
+# tells a request from the network by it.
+{$MVC_PUBLIC_URL} {
+	tls internal
+	reverse_proxy server:8765
+}
+
+# Plain HTTP serves the root certificate and nothing else, so a device can fetch it before it trusts anything.
+http://:80 {
+	handle /root.crt {
+		root * /data/caddy/pki/authorities/local
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}

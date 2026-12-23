@@ -1,0 +1,12 @@
+{
+  "name": "mcp-voice-call",
+  "description": "Voice calls from your coding agent, with Escape-to-talk hooks.",
+  "owner": { "name": "axsav" },
+  "plugins": [
+    {
+      "name": "mcp-voice-call",
+      "source": "./",
+      "description": "Voice calls from your coding agent, with Escape-to-talk hooks."
+    }
+  ]
+}

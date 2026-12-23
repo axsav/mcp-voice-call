@@ -1,0 +1,26 @@
+# The CPU setup: for a computer without an NVIDIA GPU. It layers on compose.yaml and swaps only the speech services
+# for their CPU images (small listening model, CPU build of PyTorch, no GPU reservation).
+#
+#   docker compose -f compose.yaml -f compose.cpu.yaml up -d
+#
+# or set COMPOSE_FILE in .env (see .env.example) and use plain `docker compose` commands. Needs Docker Compose 2.24 or
+# newer (the `!reset` tag).
+services:
+  server:
+    environment:
+      MVC_STT_TIMEOUT_S: ${MVC_STT_TIMEOUT_S:-60}  # a CPU listens more slowly than a GPU
+
+  stt:
+    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.0}-cpu
+    build:
+      dockerfile: Dockerfile.cpu  # the context and additional_contexts come from compose.yaml
+    deploy: !reset {}  # no GPU reservation
+    environment:
+      MVC_STT_MODEL: ${MVC_STT_MODEL:-small}
+      MVC_STT_COMPUTE: ${MVC_STT_COMPUTE:-int8}
+
+  tts:
+    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.0}-cpu
+    build:
+      dockerfile: Dockerfile.cpu
+    deploy: !reset {}  # no GPU reservation

@@ -1,0 +1,9 @@
+.superpowers/
+data/
+.venv/
+__pycache__/
+.env
+node_modules/
+.pytest_cache/
+.ruff_cache/
+/uv.lock

@@ -1,0 +1,101 @@
+name: release
+
+# On a tag such as v0.1.0: publish the images to GHCR and the client to PyPI.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  ci:
+    # Nothing is published from a commit that fails the checks.
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  version:
+    # The tag, the client package, the client's __version__ and the default image tags of compose.yaml,
+    # compose.cpu.yaml and compose.intel.yaml must name one version.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: |
+          tag="${GITHUB_REF_NAME#v}"
+          package=$(python3 -c "import tomllib; print(tomllib.load(open('client/pyproject.toml', 'rb'))['project']['version'])")
+          module=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' client/src/mcp_voice_call/__init__.py)
+          images=""
+          for image in server stt tts; do
+            found=$(sed -n "s/^    image: ghcr.io\/axsav\/mcp-voice-call-$image:\${MVC_VERSION:-\(.*\)}\$/\1/p" compose.yaml)
+            images="$images ${found:-missing-$image}"
+          done
+          for image in stt tts; do
+            found=$(sed -n "s/^    image: ghcr.io\/axsav\/mcp-voice-call-$image:\${MVC_VERSION:-\(.*\)}-cpu\$/\1/p" compose.cpu.yaml)
+            images="$images ${found:-missing-$image-cpu}"
+          done
+          for image in stt tts; do
+            found=$(sed -n "s/^    image: ghcr.io\/axsav\/mcp-voice-call-$image:\${MVC_VERSION:-\(.*\)}-intel\$/\1/p" compose.intel.yaml)
+            images="$images ${found:-missing-$image-intel}"
+          done
+          echo "tag=$tag client/pyproject.toml=$package __version__=$module compose:$images"
+          for found in "$package" "$module" $images; do
+            if [ "$found" != "$tag" ]; then echo "the tag version $tag differs from $found" >&2; exit 1; fi
+          done
+
+  images:
+    needs: [ci, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - {name: server, context: server, file: Dockerfile, suffix: "", platforms: "linux/amd64,linux/arm64"}
+          - {name: stt, context: speech/stt, file: Dockerfile, suffix: "", platforms: "linux/amd64"}
+          - {name: tts, context: speech/tts, file: Dockerfile, suffix: "", platforms: "linux/amd64"}
+          - {name: stt, context: speech/stt, file: Dockerfile.cpu, suffix: "-cpu", platforms: "linux/amd64,linux/arm64"}
+          - {name: tts, context: speech/tts, file: Dockerfile.cpu, suffix: "-cpu", platforms: "linux/amd64,linux/arm64"}
+          - {name: stt, context: speech/stt, file: Dockerfile.intel, suffix: "-intel", platforms: "linux/amd64"}
+          - {name: tts, context: speech/tts, file: Dockerfile.intel, suffix: "-intel", platforms: "linux/amd64"}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130  # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9  # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.context }}/${{ matrix.file }}
+          platforms: ${{ matrix.platforms }}
+          # THIRD_PARTY_NOTICES.md is in the repo root, outside the build context; the Dockerfiles copy it from here
+          build-contexts: |
+            notices=.
+          build-args: |
+            VERSION=${{ steps.version.outputs.value }}
+          push: true
+          tags: |
+            ghcr.io/axsav/mcp-voice-call-${{ matrix.name }}:${{ steps.version.outputs.value }}${{ matrix.suffix }}
+            ghcr.io/axsav/mcp-voice-call-${{ matrix.name }}:latest${{ matrix.suffix }}
+
+  client:
+    runs-on: ubuntu-latest
+    needs: images
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write  # PyPI trusted publishing: no token is stored
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+      - run: uv build
+        working-directory: client
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
+        with:
+          packages-dir: client/dist

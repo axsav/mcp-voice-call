@@ -1,0 +1,10 @@
+fastapi==0.162.4
+starlette==1.7.0
+pydantic==2.14.3
+uvicorn==0.54.0
+numpy==2.5.5
+faster-whisper==1.1.1
+ctranslate2==4.6.0
+av==19.0.2
+# fetch_models uses its API; 0.x because faster-whisper 1.1.1 imports requests, which 1.x/2.x no longer install
+huggingface_hub==0.36.2

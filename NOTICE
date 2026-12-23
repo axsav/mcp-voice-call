@@ -1,0 +1,7 @@
+mcp-voice-call
+Copyright 2026 The mcp-voice-call authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The container images and the models they download contain third-party software under other licences, some of it
+under the GPL. See THIRD_PARTY_NOTICES.md.

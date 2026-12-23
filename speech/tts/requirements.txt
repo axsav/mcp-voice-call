@@ -1,0 +1,16 @@
+# torch==2.7.1 is installed first (see the Dockerfile): from https://download.pytorch.org/whl/cu128 in Dockerfile,
+# from https://download.pytorch.org/whl/cpu in Dockerfile.cpu
+fastapi==0.162.4
+starlette==1.7.0
+pydantic==2.14.3
+uvicorn==0.54.0
+numpy==2.5.5
+# pinned: kokoro pulls these unpinned
+transformers==5.22.2
+huggingface_hub==2.4.0
+kokoro==0.9.4
+# pinned so THIRD_PARTY_NOTICES.md names what the image runs (kokoro asks for misaki[en]>=0.9.4)
+misaki[en]==0.9.4
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+soundfile==0.14.0

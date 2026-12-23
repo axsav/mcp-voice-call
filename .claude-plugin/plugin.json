@@ -1,0 +1,45 @@
+{
+  "name": "mcp-voice-call",
+  "version": "0.1.0",
+  "description": "Let your coding agent call you, and speak instead of typing after you press Escape on a call.",
+  "author": { "name": "axsav" },
+  "repository": "https://github.com/axsav/mcp-voice-call",
+  "license": "Apache-2.0",
+  "userConfig": {
+    "key_file": {
+      "type": "file",
+      "title": "API key file",
+      "description": "Absolute path of the key file the server wrote on its first start (data/client.key).",
+      "required": true
+    },
+    "ca_file": {
+      "type": "file",
+      "title": "Root certificate",
+      "description": "For a server on another computer: the root.crt from its setup page.",
+      "required": false,
+      "default": ""
+    },
+    "server_url": {
+      "type": "string",
+      "title": "Server URL",
+      "description": "Where the mcp-voice-call server listens.",
+      "default": "http://127.0.0.1:8765"
+    }
+  },
+  "mcpServers": {
+    "voice": {
+      "command": "uvx",
+      "args": [
+        "--quiet",
+        "--from",
+        "${CLAUDE_PLUGIN_ROOT}/client",
+        "mcp-voice-call",
+        "--key-file",
+        "${user_config.key_file}",
+        "--server",
+        "${user_config.server_url}",
+        "--ca-file=${user_config.ca_file}"
+      ]
+    }
+  }
+}

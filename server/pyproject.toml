@@ -1,0 +1,54 @@
+[project]
+name = "mvc-server"
+version = "0.1.0"
+description = "mcp-voice-call server: call core, turn detection and speech clients"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.162.4",
+    "uvicorn==0.54.0",
+    "httpx==0.28.1",
+    "pydantic==2.14.3",
+    "numpy==2.5.5",
+    "onnxruntime==1.31.1",
+    # only its ONNX model file is used; see [tool.uv] override-dependencies
+    "silero-vad==6.2.3",
+    "websockets==17.4",  # uvicorn's WebSocket support
+    "segno==1.6.6",  # the QR code of the link that moves a call
+]
+
+[project.scripts]
+mvc-keys = "mvc_server.keys_cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.4.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mvc_server"]
+
+[tool.uv]
+# silero-vad declares torch and torchaudio as dependencies, but the server only reads the model file shipped in
+# the wheel and runs it with onnxruntime. A marker that never matches drops them from the lock (the declarative
+# form of pip's --no-deps).
+override-dependencies = [
+    "torch ; sys_platform == 'never'",
+    "torchaudio ; sys_platform == 'never'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["models: needs the real model files; not part of the default run"]
+addopts = "-m 'not models'"
+# Raised by imports inside fastapi and starlette's test client, not by this code.
+filterwarnings = [
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

@@ -1,0 +1,48 @@
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+LABEL org.opencontainers.image.source=https://github.com/axsav/mcp-voice-call
+ARG VERSION=dev
+ENV MVC_STT_ENGINE=openvino \
+    MVC_CACHE_DIR=/cache/stt \
+    MVC_VERSION=${VERSION} \
+    HF_HUB_OFFLINE=1 \
+    HF_HOME=/models/.hf \
+    MVC_MODELS_DIR=/models \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin mvc
+# Intel's GPU driver for OpenCL, from its GitHub releases (the one in Debian is too old for recent chips); every file is
+# named in intel-gpu.sha256 and checked against it before it is installed
+COPY intel-gpu.sha256 /tmp/intel/
+RUN set -e; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl ca-certificates ocl-icd-libopencl1; \
+    cd /tmp/intel; \
+    igc=https://github.com/intel/intel-graphics-compiler/releases/download/v2.28.4; \
+    neo=https://github.com/intel/compute-runtime/releases/download/26.05.37020.3; \
+    for f in $(awk '{print $2}' intel-gpu.sha256); do \
+      case "$f" in intel-igc*) url=$igc ;; *) url=$neo ;; esac; \
+      curl -fsSLO "$url/$f"; \
+    done; \
+    sha256sum -c intel-gpu.sha256; \
+    apt-get install -y --no-install-recommends ./*.deb; \
+    apt-get purge -y curl; \
+    apt-get autoremove -y; \
+    rm -rf /tmp/intel /var/lib/apt/lists/*
+# a fresh named volume copies this folder's owner, so the container user can write the models and cache volumes
+RUN mkdir -p /models /cache/stt /cache/tts && chown -R 10001:10001 /models /cache
+# a venv at the same path as the GPU image: the compose health check runs /opt/venv/bin/python
+RUN python3 -m venv /opt/venv
+WORKDIR /srv
+COPY requirements.intel.txt requirements.txt
+RUN /opt/venv/bin/pip install pip==24.3.1 \
+ && /opt/venv/bin/pip install -r requirements.txt
+COPY app ./app
+# fail the build if the start-up path cannot be imported
+RUN MVC_SKIP_LOAD=1 /opt/venv/bin/python -c "import openvino, openvino_genai, huggingface_hub, app.server, app.engine_ov, app.fetch_models"
+# licences of what the image holds; the file is in the repo root, passed to the build as the context "notices"
+COPY --from=notices THIRD_PARTY_NOTICES.md /usr/share/doc/mcp-voice-call/THIRD_PARTY_NOTICES.md
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+USER 10001
+EXPOSE 9200
+# the download step alone may reach the network; the server then starts offline
+CMD ["sh", "-c", "HF_HUB_OFFLINE=0 /opt/venv/bin/python -m app.fetch_models && exec /opt/venv/bin/uvicorn app.server:app --host 0.0.0.0 --port 9200 --workers 1 --no-access-log"]

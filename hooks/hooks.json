@@ -1,0 +1,102 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "mcp__.*voice__(call_user|say|listen)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": [
+              "--quiet",
+              "--from",
+              "${CLAUDE_PLUGIN_ROOT}/client",
+              "mcp-voice-call-hook",
+              "watch"
+            ],
+            "asyncRewake": true,
+            "timeout": 2000
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*voice__(say|listen)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": [
+              "--quiet",
+              "--from",
+              "${CLAUDE_PLUGIN_ROOT}/client",
+              "mcp-voice-call-hook",
+              "rearm"
+            ],
+            "asyncRewake": true,
+            "timeout": 2000
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": [
+              "--quiet",
+              "--from",
+              "${CLAUDE_PLUGIN_ROOT}/client",
+              "mcp-voice-call-hook",
+              "adopt"
+            ],
+            "asyncRewake": true,
+            "timeout": 2000
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "matcher": "user",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": [
+              "--quiet",
+              "--from",
+              "${CLAUDE_PLUGIN_ROOT}/client",
+              "mcp-voice-call-hook",
+              "escape"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": [
+              "--quiet",
+              "--from",
+              "${CLAUDE_PLUGIN_ROOT}/client",
+              "mcp-voice-call-hook",
+              "prompt"
+            ],
+            "asyncRewake": true,
+            "timeout": 2000
+          }
+        ]
+      }
+    ]
+  }
+}

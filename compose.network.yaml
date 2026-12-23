@@ -1,0 +1,38 @@
+# The network version: phones and other computers on your network reach the server through a proxy (Caddy) that makes
+# the connection HTTPS with a certificate authority of its own. It layers on either setup:
+#
+#   docker compose -f compose.yaml -f compose.network.yaml up -d                          # GPU setup
+#   docker compose -f compose.yaml -f compose.cpu.yaml -f compose.network.yaml up -d      # CPU setup
+#
+# MVC_PUBLIC_URL (https://HOST:PORT, such as https://192.168.1.50:8443) is required; set it in .env. See the README,
+# "Network version". Needs Docker Compose 2.24 or newer.
+services:
+  server:
+    environment:
+      MVC_PUBLIC_URL: ${MVC_PUBLIC_URL:?set MVC_PUBLIC_URL in .env, such as https://192.168.1.50:8443}
+      MVC_NETWORK_PORT: ${MVC_NETWORK_PORT:-8443}
+      MVC_CERT_PORT: ${MVC_CERT_PORT:-8080}
+
+  caddy:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    restart: unless-stopped
+    ulimits:
+      core: 0
+    environment:
+      MVC_PUBLIC_URL: ${MVC_PUBLIC_URL:?set MVC_PUBLIC_URL in .env, such as https://192.168.1.50:8443}
+    # The certificate is made for the host of MVC_PUBLIC_URL: https://192.168.1.50:8443 becomes 192.168.1.50
+    command:
+      - sh
+      - -c
+      - >-
+        host="$${MVC_PUBLIC_URL#https://}"; export MVC_PUBLIC_HOST="$${host%:*}";
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "${MVC_NETWORK_PORT:-8443}:${MVC_NETWORK_PORT:-8443}"
+      - "${MVC_CERT_PORT:-8080}:80"
+    volumes:
+      - ./network/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data  # the root certificate and its private key: a volume of its own, never ./data
+
+volumes:
+  caddy-data:

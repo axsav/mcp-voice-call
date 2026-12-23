@@ -1,0 +1,14 @@
+# The Intel image (Dockerfile.intel): the Kokoro model converted for OpenVINO, without PyTorch. misaki comes without
+# its [en] extra, which pulls PyTorch; the extra's other packages are listed here instead.
+fastapi==0.162.4
+starlette==1.7.0
+pydantic==2.14.3
+uvicorn==0.54.0
+numpy==2.5.5
+openvino==2026.5.1
+huggingface_hub==2.4.0
+misaki==0.9.4
+num2words==0.5.14
+spacy==3.8.21
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
