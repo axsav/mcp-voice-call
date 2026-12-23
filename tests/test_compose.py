@@ -264,7 +264,7 @@ def test_the_cpu_override_swaps_only_the_speech_services():
     assert CPU["services"]["server"] == {"environment": {"MVC_STT_TIMEOUT_S": "${MVC_STT_TIMEOUT_S:-60}"}}
     for name in ("stt", "tts"):
         s = CPU["services"][name]
-        assert s["image"] == f"ghcr.io/axsav/mcp-voice-call-{name}:${{MVC_VERSION:-0.1.0}}-cpu"
+        assert s["image"] == f"ghcr.io/axsav/mcp-voice-call-{name}:${{MVC_VERSION:-0.1.1}}-cpu"
         assert s["build"]["dockerfile"] == "Dockerfile.cpu"
         assert is_reset(s["deploy"])  # the GPU reservation is removed
     env = CPU["services"]["stt"]["environment"]
@@ -287,7 +287,7 @@ def test_the_intel_override_swaps_only_the_speech_services():
     assert INTEL["services"]["server"] == {"environment": {"MVC_STT_TIMEOUT_S": "${MVC_STT_TIMEOUT_S:-60}"}}
     for name in ("stt", "tts"):
         s = INTEL["services"][name]
-        assert s["image"] == f"ghcr.io/axsav/mcp-voice-call-{name}:${{MVC_VERSION:-0.1.0}}-intel", name
+        assert s["image"] == f"ghcr.io/axsav/mcp-voice-call-{name}:${{MVC_VERSION:-0.1.1}}-intel", name
         assert s["build"] == {"dockerfile": "Dockerfile.intel"}, name  # the context comes from compose.yaml
         assert is_reset(s["deploy"]), name  # the NVIDIA reservation is removed
         assert "cache:/cache" in s["volumes"], name  # OpenVINO's compiled models

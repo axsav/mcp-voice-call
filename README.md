@@ -346,7 +346,7 @@ Copy `.env.example` to `.env`, uncomment a line, then run `docker compose up -d`
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MVC_VERSION` | `0.1.0` | Image tag, and the version the services report. |
+| `MVC_VERSION` | `0.1.1` | Image tag, and the version the services report. |
 | `MVC_BIND` | `127.0.0.1:8765` | Where the server is reached, as `IP:port` (an IP address, not a host name: compose publishes the port on it). Keep it on loopback; for other devices use the [network version](#network-version). |
 | `MVC_DATA_DIR` | `/data` | Inside the container: where the server keeps `keys.json` and `client.key`. Leave it at `/data`; compose maps `./data` there. |
 | `MVC_STT_URL` | `http://stt:9200` | Address of the listening service on the compose network. |

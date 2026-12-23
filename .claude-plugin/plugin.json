@@ -1,6 +1,6 @@
 {
   "name": "mcp-voice-call",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Let your coding agent call you, and speak instead of typing after you press Escape on a call.",
   "author": { "name": "axsav" },
   "repository": "https://github.com/axsav/mcp-voice-call",

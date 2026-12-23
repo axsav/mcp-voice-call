@@ -15,7 +15,7 @@ services:
       MVC_STT_TIMEOUT_S: ${MVC_STT_TIMEOUT_S:-60}  # long enough for listening on the CPU, the fallback
 
   stt:
-    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.0}-intel
+    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.1}-intel
     build:
       dockerfile: Dockerfile.intel  # the context and additional_contexts come from compose.yaml
     deploy: !reset {}  # no NVIDIA reservation
@@ -31,7 +31,7 @@ services:
       - cache:/cache  # the compiled models: the first start compiles them and takes longer than the next ones
 
   tts:
-    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.0}-intel
+    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.1}-intel
     build:
       dockerfile: Dockerfile.intel
     deploy: !reset {}  # no NVIDIA reservation

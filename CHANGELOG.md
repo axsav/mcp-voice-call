@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 (2026-12-24)
+
+- Intel setup: the listening service no longer logs "a transcription was stopped after 10 s of writing" at every
+  start. The limit now counts from the first piece of text the model writes, so a slow first run is not cut short.
+- The speaking images use transformers 5.25.0.
+- The PyPI page links to the repository.
+
 ## 0.1.0 (2026-12-23)
 
 The first version.
