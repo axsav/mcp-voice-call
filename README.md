@@ -154,8 +154,8 @@ mkdir data
 docker compose up -d
 ```
 
-**Before the first release** the images are not published yet, so the last command cannot download them. Use
-`docker compose up -d --build` instead (CPU setup: `docker compose -f compose.yaml -f compose.cpu.yaml up -d --build`;
+**To build the images yourself** instead of downloading the published ones, use
+`docker compose up -d --build` (CPU setup: `docker compose -f compose.yaml -f compose.cpu.yaml up -d --build`;
 Intel setup: the same with `compose.intel.yaml`), which builds them from the source in this folder.
 
 Make the `data` folder yourself, before the first `docker compose up`. Otherwise Docker creates it as root.
@@ -225,7 +225,7 @@ claude mcp add --scope user voice -- uvx mcp-voice-call --key-file "$PWD/data/cl
 
 The key file path must be absolute: `$PWD` and `%CD%` give one when you run the line in the `mcp-voice-call` folder.
 
-**Before the first release (or from a checkout),** the client is not on PyPI yet. Run it from the checkout instead,
+**To run the client from a checkout** instead of from PyPI, use this,
 with the checkout's absolute path in both places (in PowerShell or cmd a Windows path such as
 `C:\Users\you\mcp-voice-call`, quoted as above). The Git Bash and Linux form:
 
