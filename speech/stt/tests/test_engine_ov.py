@@ -374,9 +374,28 @@ def test_a_transcription_that_writes_too_long_is_stopped(model_dir, fake_ov, mon
         return real(self, audio, **options)
     monkeypatch.setattr(fake.genai.ASRPipeline, "generate", slow_generate)
     model.transcribe(np.ones(32000, np.float32), language="en")
-    assert stops == [False, True]
+    assert stops == [False, False, True]  # the limit counts from the first piece
     assert [r.getMessage() for r in caplog.records] == [
         "a transcription was stopped after 10 s of writing; its text may be cut short"]
+
+
+def test_a_slow_start_before_the_first_piece_is_not_writing(model_dir, fake_ov, monkeypatch, caplog):
+    fake, model = loaded(fake_ov, model_dir)
+    now = [100.0]
+    monkeypatch.setattr(engine_ov.time, "monotonic", lambda: now[0])
+    stops, real = [], fake.genai.ASRPipeline.generate
+
+    def slow_start(self, audio, **options):  # thirty seconds of preparing, then two quick pieces, then a slow end
+        now[0] += 30.0
+        stops.append(options["streamer"]("one"))
+        now[0] += 1.0
+        stops.append(options["streamer"]("two"))
+        now[0] += 30.0
+        return real(self, audio, **options)
+    monkeypatch.setattr(fake.genai.ASRPipeline, "generate", slow_start)
+    segments, _info = model.transcribe(np.ones(32000, np.float32), language="en")
+    assert stops == [False, False] and [s.text for s in segments] == [" Hallo"]
+    assert caplog.records == []
 
 
 def test_the_wide_beam_on_the_cpu_gets_nothing_to_stop_it(model_dir, fake_ov):

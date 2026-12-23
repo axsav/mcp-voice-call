@@ -177,9 +177,18 @@ class OpenVinoWhisper:
         if self.device == "gpu" or len(audio) < SHORT_CLIP_S * SAMPLE_RATE:
             beam_size = 1
         options = {"task": "transcribe", "num_beams": beam_size, "max_new_tokens": max_new_tokens}
+        stopped = False
         if beam_size == 1:
-            stop_at = time.monotonic() + WRITE_LIMIT_S
-            options["streamer"] = lambda _piece: time.monotonic() >= stop_at  # True stops the model
+            first_piece = None  # the limit counts from the first piece written: preparing a run is not writing
+
+            def watch(_piece) -> bool:  # True stops the model
+                nonlocal first_piece, stopped
+                now = time.monotonic()
+                if first_piece is None:
+                    first_piece = now
+                stopped = now - first_piece >= WRITE_LIMIT_S
+                return stopped
+            options["streamer"] = watch
         if len(audio) > 30 * SAMPLE_RATE:
             options["return_timestamps"] = True  # the pipeline needs it to move past one 30 s window
         if language:
@@ -189,7 +198,7 @@ class OpenVinoWhisper:
         # the pipeline raises on N_FFT / 2 samples or fewer, where faster-whisper returns no text: pad to one second
         padded = audio if len(audio) >= SAMPLE_RATE else np.pad(audio, (0, SAMPLE_RATE - len(audio)))
         result = self._pipe.generate(padded, **options)
-        if beam_size == 1 and time.monotonic() >= stop_at:
+        if stopped:
             log.warning("a transcription was stopped after %d s of writing; its text may be cut short", WRITE_LIMIT_S)
         detected = language or next(iter(getattr(result, "languages", None) or ()), "").strip("<|>") or None
         info = SimpleNamespace(language=detected, language_probs=lambda: self.language_probs(audio))
