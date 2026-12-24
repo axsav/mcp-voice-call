@@ -1,11 +1,16 @@
 [project]
 name = "mcp-voice-call"
-version = "0.1.0"
+version = "0.1.1"
 description = "MCP client for mcp-voice-call: lets an agent phone its user through a call page in the local browser"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/axsav/mcp-voice-call"
+Issues = "https://github.com/axsav/mcp-voice-call/issues"
+Changelog = "https://github.com/axsav/mcp-voice-call/blob/main/CHANGELOG.md"
 
 [project.scripts]
 mcp-voice-call = "mcp_voice_call.__main__:main"
