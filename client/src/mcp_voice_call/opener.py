@@ -4,6 +4,7 @@ import subprocess
 import sys
 import webbrowser
 
+from mcp_voice_call import pagefile
 from mcp_voice_call.appwindow import has_display as _has_display
 from mcp_voice_call.appwindow import open_app_window
 
@@ -39,6 +40,25 @@ def _safe_browser():
     return browser
 
 
+def _ask(*command: str) -> str:
+    try:
+        done = subprocess.run(command, check=False, timeout=5, text=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip()
+
+
+def _html_files_open_in_the_browser() -> bool:
+    """False when this Linux desktop opens HTML files in a program other than the default browser (an editor, say):
+    the private file would not reach the browser then. Unknown counts as True."""
+    if not sys.platform.startswith("linux"):
+        return True
+    browser = _ask("xdg-settings", "get", "default-web-browser")
+    html = _ask("xdg-mime", "query", "default", "text/html")
+    return not browser or not html or browser == html
+
+
 def open_page(url: str) -> bool:
     try:
         if _in_wsl():
@@ -49,6 +69,12 @@ def open_page(url: str) -> bool:
         except Exception:  # noqa: BLE001, S110 - the app window is a nicety; the ordinary opener still runs
             pass
         browser = _safe_browser()
-        return browser is not None and bool(browser.open(url, new=1))
+        if browser is None:
+            return False
+        if pagefile.needed():  # the link carries a ticket: other users could read it on the command line
+            if not _html_files_open_in_the_browser():
+                return False
+            url = pagefile.write(url)
+        return bool(browser.open(url, new=1))
     except Exception:  # noqa: BLE001 - opening a page must never break a tool call
         return False

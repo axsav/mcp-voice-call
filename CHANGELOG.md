@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Security fixes in the client:
+
+- On Linux and macOS the browser is no longer given the call page's link on its command line, where other users of
+  the computer could read its one-time ticket. It is given a private file that leads to the link.
+- The client opens and shows only links to the call page of its own server. A link to anything else in a server's
+  answer is dropped.
+- The client refuses a `server_url` that uses plain `http` for another computer, so the key is never sent
+  unprotected. Use the server's `https` address (the network version).
+
 ## 0.1.1 (2026-12-24)
 
 - Intel setup: the listening service no longer logs "a transcription was stopped after 10 s of writing" at every

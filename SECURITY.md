@@ -18,12 +18,18 @@ What the design protects against, and how:
 - **Another local user or process using the API.** Every route except `/health` needs the API key. The key is created
   on first start and written to `data/client.key`. It is never on a command line, in a URL, in a log line or in an error
   message; the client takes only the path of the file. Anyone who can read that file can call the API, so keep the
-  folder private to your user.
+  folder private to your user. The client sends the key over plain HTTP only to this computer; for any other
+  address it needs HTTPS.
+- **A server that answers with a bad link.** The client opens in the browser, and shows to you, only a link to the
+  call page of the server it is set to. Anything else in the server's answer is dropped and the call fails.
 - **A call joined by someone else.** The call page's socket needs a join credential. The browser is opened with a
   one-time ticket that is valid for 60 s and is spent by the page's first message. Tickets and join secrets sit in the
   URL fragment, which the browser never sends in a request, so no server log holds them, and the page removes the
   fragment once it has joined. The server stores only SHA-256 digests and compares them in constant time. After five
-  failed joins the call accepts no more. A join becomes final when you click Answer.
+  failed joins the call accepts no more. A join becomes final when you click Answer. On Linux and macOS, where every
+  user can read every command line, the browser is not started with the link: it is given a file only you can read,
+  which leads to the link and is removed after a minute. Under WSL the link is still passed on a command line inside
+  the Linux distribution.
 - **A microphone left open.** The page stops the microphone track whenever the call ends, whatever the reason. A call
   ends when the agent hangs up, when its session closes, within about 15 s of its client being killed (heartbeat), after
   120 s of a quiet agent, and after 30 minutes at most.

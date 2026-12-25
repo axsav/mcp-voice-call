@@ -5,6 +5,8 @@ from typing import ClassVar
 import pytest
 from mcp_voice_call import appwindow
 
+from tests.conftest import leads_to
+
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 
@@ -257,7 +259,8 @@ def test_macos_open_exit_zero_is_success(monkeypatch, popen):
     calls = _mac_run(monkeypatch, popen, 0)
     assert appwindow.open_app_window("http://h/call/") is True
     command, kwargs = calls[0]
-    assert command[-1] == "--app=http://h/call/?popup"
+    assert command[-1].startswith("--app=file:///")  # not the link: other users could read it on the command line
+    assert leads_to(command[-1].removeprefix("--app=")) == "http://h/call/?popup"
     assert kwargs["timeout"] == 10
     assert kwargs["stdin"] == kwargs["stdout"] == kwargs["stderr"] == subprocess.DEVNULL
     assert kwargs["cwd"] == os.path.expanduser("~")

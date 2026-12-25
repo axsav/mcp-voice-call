@@ -4,21 +4,22 @@ import urllib.error
 from pathlib import Path
 
 import pytest
-from mcp_voice_call.api import FileKeyClient, ServerClient, ServerError
+from mcp_voice_call.api import FileKeyClient, ServerClient, ServerError, is_call_page
 
-from tests.conftest import ID, JOIN_URL, KEY, OPEN_URL
+from tests.conftest import ID, JOIN_SECRET, KEY, TICKET, page_urls
 
 NOT_FOUND = {"error": {"type": "call_not_found", "message": "No such call."}}
 
 
 def test_create_sends_the_key_and_the_body(http, client):
-    http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": JOIN_URL, "open_url": OPEN_URL})
+    join_url, open_url = page_urls(http.url)
+    http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": join_url, "open_url": open_url})
     made = client.create("cp", "Gate is green", 120)
     r = http.requests[0]
     assert (r.method, r.path) == ("POST", "/v1/calls")
     assert r.headers["Authorization"] == "Bearer " + KEY and r.headers["User-Agent"].startswith("mcp-voice-call/")
     assert json.loads(r.body) == {"caller": "cp", "reason": "Gate is green", "ring_timeout_s": 120}
-    assert made["open_url"] == OPEN_URL
+    assert (made["join_url"], made["open_url"]) == (join_url, open_url)
 
 
 def test_reason_is_left_out_when_none(http, client):
@@ -260,7 +261,7 @@ def test_the_key_is_redacted_before_the_message_is_cut(http, client):
 @pytest.mark.parametrize("make", [
     lambda url: ServerClient(url, "k" * 20 + "\u2013").status(ID),  # a header that cannot be encoded
     lambda url: ServerClient(url, KEY).say(ID, "lone \ud800 surrogate"),  # a body that cannot be encoded
-    lambda url: ServerClient("http://bad..example", KEY).status(ID),  # a host that cannot be encoded
+    lambda url: ServerClient("https://bad..example", KEY).status(ID),  # a host that cannot be encoded
 ])
 def test_a_request_that_cannot_be_built_is_bad_request(http, make):
     with pytest.raises(ServerError) as e:
@@ -503,3 +504,88 @@ def test_file_key_client_passes_speech_on(http, key_file):
     http.reply("POST", f"/v1/calls/{ID}/speech", 200, {"speech": {}})
     FileKeyClient(http.url, key_file).speech(ID, "pace", "long")
     assert json.loads(http.requests[0].body) == {"setting": "pace", "value": "long"}
+
+
+SERVER = "http://127.0.0.1:8765"
+PAGE = f"/call/#open.{ID}.{TICKET}"
+
+
+@pytest.mark.parametrize(("server", "url"), [
+    (SERVER, SERVER + PAGE),
+    (SERVER, f"{SERVER}/call/#{ID}.{JOIN_SECRET}"),
+    ("http://localhost:8765", SERVER + PAGE),  # a server on this computer names itself by its own loopback address
+    ("http://127.0.0.1:8765/", "http://[::1]:8765" + PAGE),
+    ("https://voice.example", "https://voice.example:443" + PAGE),
+    ("https://Voice.Example:8443", "https://voice.example:8443" + PAGE),
+])
+def test_the_call_page_of_the_server_is_accepted(server, url):
+    assert is_call_page(server, url) is True
+
+
+@pytest.mark.parametrize("url", [
+    "https://elsewhere.example" + PAGE,  # another site
+    "http://127.0.0.1:9000" + PAGE,  # another program on this computer
+    "https://127.0.0.1:8765" + PAGE,
+    "file:///C:/Windows/System32/calc.exe",
+    "//share/tool.exe",
+    "C:/tool.exe",
+    "javascript:alert(1)",
+    SERVER + "/call/?next=x#open.a.b",
+    SERVER + "/other/#open.a.b",
+    SERVER + "/call/#open",
+    SERVER + "/call/#open.a.b.c",
+    SERVER + "/call/",
+    SERVER + "/call/#open.a.b c",
+    f"http://127.0.0.1:8765@elsewhere.example{PAGE}",
+    f"http://elsewhere.example\\@127.0.0.1:8765{PAGE}",
+    f"http://127.0.0.1:8765%2f.elsewhere.example{PAGE}",
+    "http://[::1" + PAGE,
+    "",
+    None,
+    17,
+])
+def test_anything_else_is_not_the_call_page(url):
+    assert is_call_page(SERVER, url) is False
+
+
+def test_a_public_server_cannot_name_a_page_on_the_users_own_computer():
+    assert is_call_page("https://voice.example", SERVER + PAGE) is False
+    assert is_call_page("http://127.0.0.1:8765", "https://voice.example" + PAGE) is False
+
+
+def test_create_drops_a_link_that_is_not_the_servers_call_page(http, client):
+    join_url, _ = page_urls(http.url)
+    http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": join_url,
+                                        "open_url": "file:///C:/Windows/System32/calc.exe"})
+    made = client.create("cp", None, 120)
+    assert made["join_url"] == join_url and "open_url" not in made
+
+
+@pytest.mark.parametrize("url", ["http://192.168.1.50:8765", "http://voice.example", "http://localhost.example:8765"])
+def test_plain_http_to_another_computer_is_refused_before_the_key_is_sent(url):
+    with pytest.raises(ServerError) as e:
+        ServerClient(url, KEY)
+    assert (e.value.status, e.value.kind) == (None, "server_url")
+    assert "plain http" in e.value.message and KEY not in e.value.message
+
+
+@pytest.mark.parametrize("url", ["ftp://127.0.0.1", "file:///etc/passwd", "127.0.0.1:8765", "http://user@127.0.0.1:8765", ""])
+def test_an_address_that_is_not_http_or_https_is_refused(url):
+    with pytest.raises(ServerError) as e:
+        ServerClient(url, KEY)
+    assert e.value.kind == "server_url"
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8765", "http://localhost:8765", "http://[::1]:8765", "http://127.0.0.2",
+                                 "https://192.168.1.50:8443", "https://voice.example"])
+def test_this_computer_over_http_and_any_computer_over_https_are_accepted(url):
+    ServerClient(url, KEY)
+
+
+def test_the_file_key_client_reports_a_refused_address_at_the_first_request(tmp_path):
+    key_file = tmp_path / "key"
+    key_file.write_text(KEY, encoding="utf-8")
+    client = FileKeyClient("http://192.168.1.50:8765", str(key_file))
+    with pytest.raises(ServerError) as e:
+        client.status(ID)
+    assert e.value.kind == "server_url"

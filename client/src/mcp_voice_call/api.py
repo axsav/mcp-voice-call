@@ -1,9 +1,12 @@
 """HTTP client for the server's call routes. Standard library only."""
 
 import http.client
+import ipaddress
 import json
+import re
 import ssl
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from mcp_voice_call import __version__
@@ -18,12 +21,13 @@ KIND_MAX, MESSAGE_MAX = 64, 300  # the server's error type and message are cut t
 
 
 # Kinds whose message is already plain words for the agent, so the desk reports the message alone.
-PLAIN_KINDS = ("unreachable", "key_file", "ca_file", "certificate", "invalid_request_error")
+PLAIN_KINDS = ("unreachable", "key_file", "ca_file", "certificate", "server_url", "invalid_request_error")
 
 
 class ServerError(Exception):
     """kind is the server's error type, or http_<status>, unreachable, timeout, bad_request, bad_response, key_file,
-    ca_file (the root certificate file cannot be used) or certificate (the server's certificate is not trusted).
+    ca_file (the root certificate file cannot be used), certificate (the server's certificate is not trusted) or
+    server_url (the server address cannot be used).
     kind and message are cut to KIND_MAX and MESSAGE_MAX characters; callers redact the key before building one."""
 
     def __init__(self, status, kind, message):
@@ -65,8 +69,62 @@ def _tls_context(ca_file):
     raise ServerError(None, "ca_file", f"the ca_file setting cannot be used ({problem}): {ca_file}") from None
 
 
+_URL_CHARS = re.compile(r"[A-Za-z0-9:/.\[\]#_-]+")  # no @, \\, ?, % or space: nothing two parsers could read two ways
+_PAGE_FRAGMENT = re.compile(r"(open\.)?[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,128}")
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url):
+    """(scheme, host, port) of an http or https address with no user name in it, or None."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port or _DEFAULT_PORTS.get(parts.scheme)
+    except ValueError:
+        return None
+    if parts.scheme not in _DEFAULT_PORTS or not parts.hostname or "@" in parts.netloc:
+        return None
+    return parts.scheme, parts.hostname.lower(), port
+
+
+def _is_loopback(host):
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def is_call_page(server_url, url) -> bool:
+    """True when url is a link to the call page of the server at server_url and nothing else: the client opens it in
+    the browser and shows it to the user, so a server must not be able to name any other address. A server reached
+    on this computer may name itself by another loopback address (127.0.0.1 for localhost), on the same port."""
+    if not isinstance(url, str) or not _URL_CHARS.fullmatch(url):
+        return False
+    ours, theirs = _origin(server_url), _origin(url)
+    if ours is None or theirs is None:
+        return False
+    if ours != theirs and not (theirs[0] == "http" and ours[0] == "http" and ours[2] == theirs[2]
+                               and _is_loopback(ours[1]) and _is_loopback(theirs[1])):
+        return False
+    parts = urllib.parse.urlsplit(url)
+    return parts.path == "/call/" and not parts.query and bool(_PAGE_FRAGMENT.fullmatch(parts.fragment))
+
+
+def _check_server_url(base_url):
+    """Raises ServerError (kind server_url) for an address the key must not be sent to: plain http reaches only this
+    computer, since on a network the key and every word of the call would travel unprotected."""
+    origin = _origin(base_url)
+    if origin is None:
+        raise ServerError(None, "server_url", "the server_url setting is not an http or https address")
+    if origin[0] == "http" and not _is_loopback(origin[1]):
+        raise ServerError(None, "server_url", "the server_url setting uses plain http for another computer, which "
+                          "would send the key unprotected: use the server's https address (its MVC_PUBLIC_URL)")
+
+
 class ServerClient:
     def __init__(self, base_url, key, *, ca_file=None, slack_s=15.0, say_timeout_s=100.0):
+        _check_server_url(base_url)
         self._base = base_url.rstrip("/")
         self._key = key
         self._has_ca_file = unset_if_blank(ca_file) is not None
@@ -83,7 +141,11 @@ class ServerClient:
             body["reason"] = reason
         if owner_pid is not None:
             body["owner_pid"] = owner_pid
-        return self._json("POST", "/v1/calls", self._slack_s, body)
+        made = self._json("POST", "/v1/calls", self._slack_s, body)
+        for name in ("join_url", "open_url"):  # a link to anything but this server's call page is dropped
+            if name in made and not is_call_page(self._base, made[name]):
+                del made[name]
+        return made
 
     def status(self, call_id, wait_s=0):
         return self._json("GET", f"/v1/calls/{call_id}?wait={wait_s}", wait_s + self._slack_s)

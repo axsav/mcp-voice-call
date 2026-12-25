@@ -4,6 +4,8 @@ from typing import ClassVar
 import pytest
 from mcp_voice_call import opener
 
+from tests.conftest import leads_to
+
 
 class Browser:
     def __init__(self, result=True, error=None):
@@ -89,7 +91,8 @@ def test_a_background_browser_with_a_display_is_used(monkeypatch):
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.setattr(opener.webbrowser, "get", lambda *a: Background("firefox"))
     assert opener.open_page("http://x") is True
-    assert Background.opened == [("http://x", 1)]
+    (link, new), = Background.opened  # not the link itself: other users could read it on the command line
+    assert leads_to(link) == "http://x" and new == 1
 
 
 def test_app_window_first_then_nothing_else(monkeypatch):
@@ -175,4 +178,40 @@ def test_macos_open_failure_falls_back_to_the_plain_link(monkeypatch):
     monkeypatch.setattr(appwindow, "app_command", lambda: ["open", "-n", "-b", "x", "--args"])
     monkeypatch.setattr(appwindow.subprocess, "run", lambda c, **k: subprocess.CompletedProcess(c, 1))
     assert opener.open_page("http://h/call/#x") is True
-    assert browser.seen == [("http://h/call/#x", 1)]
+    (link, new), = browser.seen  # not the link itself: other users could read it on the command line
+    assert leads_to(link) == "http://h/call/#x" and new == 1
+
+
+def _linux(monkeypatch, browser):
+    _desktop(monkeypatch, browser)
+    monkeypatch.setattr(opener.sys, "platform", "linux")
+    monkeypatch.setenv("DISPLAY", ":0")
+
+
+def test_linux_html_files_that_open_elsewhere_keep_the_page_closed(monkeypatch):
+    browser = Browser()
+    _linux(monkeypatch, browser)
+    answers = {"xdg-settings": "firefox.desktop", "xdg-mime": "org.gnome.gedit.desktop"}
+    monkeypatch.setattr(opener, "_ask", lambda *command: answers[command[0]])
+    assert opener.open_page("http://h/call/#x") is False  # the agent shows the link instead
+    assert browser.seen == []
+
+
+def test_linux_html_files_that_open_in_the_browser_get_the_page_file(monkeypatch):
+    browser = Browser()
+    _linux(monkeypatch, browser)
+    monkeypatch.setattr(opener, "_ask", lambda *command: "firefox.desktop")
+    assert opener.open_page("http://h/call/#x") is True
+    assert leads_to(browser.seen[0][0]) == "http://h/call/#x"
+
+
+def test_a_page_file_that_cannot_be_written_never_puts_the_link_on_a_command_line(monkeypatch):
+    browser = Browser()
+    _linux(monkeypatch, browser)
+
+    def refuse(url):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(opener.pagefile, "write", refuse)
+    assert opener.open_page("http://h/call/#x") is False
+    assert browser.seen == []
