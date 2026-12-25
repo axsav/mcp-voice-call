@@ -9,7 +9,7 @@ from mcp_voice_call.api import ServerClient
 from mcp_voice_call.calls import CallDesk
 from mcp_voice_call.server import serve
 
-from tests.conftest import ID, JOIN_SECRET, JOIN_URL, KEY, OPEN_URL, TICKET
+from tests.conftest import ID, JOIN_SECRET, JOIN_URL, KEY, OPEN_URL, TICKET, page_urls
 
 WAIT_S = 10  # the longest the scripted client waits for the server's answers
 
@@ -60,7 +60,8 @@ def _call(name, arguments, n):
 @pytest.fixture
 def run_call(http):
     def run(*, opening, heard):
-        http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": JOIN_URL, "open_url": OPEN_URL})
+        http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": page_urls(http.url)[0],
+                                        "open_url": page_urls(http.url)[1]})
         http.reply("GET", f"/v1/calls/{ID}", 200, {"id": ID, "status": "active"})
         http.reply("POST", f"/v1/calls/{ID}/say", 200, {"status": "spoken", "spoken_text": opening, "first_audio_ms": 90})
         http.reply("GET", f"/v1/calls/{ID}/listen", 200, {"status": "utterance", "dropped": 0, "items": [

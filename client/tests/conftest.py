@@ -1,5 +1,10 @@
+import json
+import re
 import socket
 import ssl
+import urllib.parse
+import urllib.request
+from pathlib import Path
 
 import pytest
 import trustme
@@ -39,6 +44,28 @@ class Beats:
 
     def stop(self):
         self.events.append(("stop",))
+
+
+def page_urls(base):
+    """The join and open links a server at base answers with."""
+    return f"{base}/call/#{ID}.{JOIN_SECRET}", f"{base}/call/#open.{ID}.{TICKET}"
+
+
+def leads_to(file_link):
+    """The link the page file behind file_link sends the browser to."""
+    assert file_link.startswith("file:///")
+    path = urllib.request.url2pathname(urllib.parse.urlsplit(file_link).path)
+    page = Path(path).read_text(encoding="utf-8")
+    return json.loads(re.search(r"location\.replace\((.*)\)</script>", page).group(1))
+
+
+@pytest.fixture(autouse=True)
+def _page_files_in_tmp(monkeypatch, tmp_path):
+    """No test writes a page file into the real home or temporary folder, or asks the desktop about its browser."""
+    from mcp_voice_call import opener, pagefile
+
+    monkeypatch.setattr(pagefile, "_parent", lambda: str(tmp_path))
+    monkeypatch.setattr(opener, "_ask", lambda *command: "")
 
 
 @pytest.fixture

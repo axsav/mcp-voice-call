@@ -11,7 +11,7 @@ import pytest
 from mcp_voice_call import __main__, __version__
 from mcp_voice_call.__main__ import json_logger, main
 
-from tests.conftest import ID, JOIN_URL, KEY, OPEN_URL
+from tests.conftest import ID, KEY, page_urls
 
 # The child never opens a real browser: its opener is replaced before the command is imported.
 CHILD = ("import sys; import mcp_voice_call.opener as o; o.open_page = lambda url: False; "
@@ -211,7 +211,8 @@ def _wait_for(condition, timeout_s):
 
 
 def _script_call(http, state):
-    http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": JOIN_URL, "open_url": OPEN_URL})
+    http.reply("POST", "/v1/calls", 201, {"id": ID, "status": "ringing", "join_url": page_urls(http.url)[0],
+                                        "open_url": page_urls(http.url)[1]})
     http.reply("DELETE", f"/v1/calls/{ID}", 204)
     http.reply("POST", f"/v1/calls/{ID}/heartbeat", 204)
     if state == "listening":  # answered at once; the listen long poll is held by the server

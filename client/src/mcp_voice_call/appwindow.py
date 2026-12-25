@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 
+from mcp_voice_call import pagefile
+
 CHROMIUM_EXE = frozenset({"msedge", "chrome", "brave", "vivaldi", "chromium"})
 CHROMIUM_BUNDLES = frozenset({"com.microsoft.edgemac", "com.google.chrome", "com.brave.browser",
                               "com.vivaldi.vivaldi", "org.chromium.chromium"})
@@ -151,7 +153,10 @@ def open_app_window(url: str) -> bool:
         command = app_command()
         if not command:
             return False
-        full = [*command, f"--app={popup_url(url)}"]
+        target = popup_url(url)
+        if pagefile.needed():  # the link carries a ticket: other users could read it on the command line
+            target = pagefile.write(target)
+        full = [*command, f"--app={target}"]
         streams = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
         cwd = _home_or_program_folder(command)
         if sys.platform == "darwin":
