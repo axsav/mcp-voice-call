@@ -55,10 +55,11 @@ def test_level_names(level, name):
 @pytest.fixture
 def restored_logging():
     loggers = [logging.getLogger(name) for name in ("", "uvicorn", "uvicorn.error", "httpx")]
-    saved = [(lg, lg.handlers[:], lg.level, [(h, h.formatter) for h in lg.handlers]) for lg in loggers]
+    saved = [(lg, lg.handlers[:], lg.level, [(h, h.formatter) for h in lg.handlers], lg.filters[:]) for lg in loggers]
     yield
-    for lg, handlers, level, formatters in saved:
+    for lg, handlers, level, formatters, filters in saved:
         lg.handlers[:] = handlers
+        lg.filters[:] = filters
         lg.setLevel(level)
         for h, f in formatters:
             h.setFormatter(f)
@@ -73,3 +74,21 @@ def test_install_writes_the_services_and_uvicorns_lines_as_json(restored_logging
     logging.getLogger("uvicorn.error").info("Application startup complete.")
     assert json.loads(uvicorn_out.getvalue())["service"] == "mvc-server"
     assert logging.getLogger("httpx").getEffectiveLevel() == logging.WARNING  # its INFO lines carry URLs and the prompt
+
+
+def test_install_drops_uvicorns_line_for_each_websocket(restored_logging):
+    out = io.StringIO()
+    logging.getLogger("uvicorn").addHandler(logging.StreamHandler(out))
+    logs.install("mvc-server")
+    logs.install("mvc-server")  # a second install adds no second filter
+    uvicorn = logging.getLogger("uvicorn.error")
+    assert len(uvicorn.filters) == 1
+    # the three lines of uvicorn's WebSocket code: the path and query are the client's own text
+    uvicorn.info('%s - "WebSocket %s" [accepted]', "203.0.113.9:4711", "/v1/calls/x/ws?text-of-the-clients-choosing")
+    uvicorn.info('%s - "WebSocket %s" 403', "203.0.113.9:4711", "/anything")
+    uvicorn.info('%s - "WebSocket %s" %d', "203.0.113.9:4711", "/anything", 404)
+    assert out.getvalue() == ""
+    uvicorn.info("connection open")
+    uvicorn.error("ASGI callable returned without sending handshake.")
+    assert [json.loads(line)["msg"] for line in out.getvalue().splitlines()] == [
+        "connection open", "ASGI callable returned without sending handshake."]

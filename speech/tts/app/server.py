@@ -33,6 +33,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from app import logs
+from app.guard import OnlyTheServer
 
 log = logging.getLogger(__name__)
 
@@ -448,6 +449,7 @@ def _module_app() -> FastAPI:
         yield
 
     inner.router.lifespan_context = lifespan
+    inner.add_middleware(OnlyTheServer)  # no web page in the user's browser reaches this service
     return inner
 
 

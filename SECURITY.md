@@ -36,14 +36,17 @@ What the design protects against, and how:
 - **Words taken as approval.** What you say on a call is information for the agent, not an approval. The agent is told to
   ask for the explicit go in the session before a merge, a deploy or a production write.
 - **Leaks through storage and logs.** No audio and no transcript is stored. Logs are JSON lines with call ids, states,
-  timings and error kinds: never text said or heard, caller, reason, keys or secrets. Core dumps are switched off for
-  every service.
+  timings and error kinds: never text said or heard, caller, reason, keys or secrets. The web server's own line for
+  each socket, which carries a path the client chose, is dropped. Core dumps are switched off for every service.
 
 Out of scope on one computer: a malicious process running as you on the same computer, a hostile browser extension, and any
 non-loopback deployment other than the network version.
 
-The speech services have no key of their own: they publish no ports and are reached only by the server, over the
-compose network. Containers you add to that network are trusted.
+The speech services have no key of their own: they publish no ports and are meant to be reached only by the server,
+over the compose network. Where Docker lets the host reach a container's address (Linux), a web page in your browser
+could try: the services therefore answer only a request whose `Host` is an IP address or a name no site can have, and
+only a body with the content type the server sends, which a page of another site cannot send. Containers you add to
+that network are trusted.
 
 ## Threat model (network version, optional)
 
@@ -54,8 +57,11 @@ With `compose.network.yaml` the server is also reached from your home network, t
   `caddy-data` volume, which the server never mounts. Over plain HTTP the proxy serves the root certificate and
   nothing else.
 - **A device must install the root to trust the server.** Install it only on devices you own, and compare its
-  fingerprint on `/setup` (shown on the server's own computer only) with the one the device displays. Anyone who holds
-  the root's private key can impersonate the server to those devices: keep the volume private.
+  fingerprint on `/setup` (shown on the server's own computer only) with the one the device displays. The root is
+  not limited to the server's name: anyone who holds its private key can impersonate any site to those devices, not
+  only the server. Keep the volume private, and remove the root from a device you give away. Tapping past the
+  browser's warning on Android, without installing the root, trusts whoever answers at that address on your
+  network at that moment: install the root on a network you do not fully control.
 - **Keys.** Each computer that runs an agent has a key of its own (`mvc-keys add`), and one is revoked at once. Calls
   and sessions answer only to the key that made them. Failed keys and secrets from the network are answered ever more
   slowly, and a right one never is. The page's moves between devices use one-time tickets.

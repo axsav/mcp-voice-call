@@ -26,12 +26,22 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(line, ensure_ascii=False, separators=(",", ":"))
 
 
+class _NoSocketPaths(logging.Filter):
+    """Drops uvicorn's line for each WebSocket it accepts or refuses. That line carries the path and query the client
+    chose, so anyone who can connect could write text of their own into the log, and as much of it as they like.
+    The server's own lines say what happened to a call's socket."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not (isinstance(record.msg, str) and '"WebSocket %s"' in record.msg)
+
+
 def install(service: str) -> None:
     """Make every log line of this process one JSON object on stderr, from INFO up.
 
     The root logger gets a JSON handler; uvicorn's own handlers (on "uvicorn" and "uvicorn.error", which uvicorn's
     config keeps off the root logger) get the same formatter. httpx logs every request's URL at INFO, query string
-    included, and the listening service's prompt travels there: httpx is held at WARNING.
+    included, and the listening service's prompt travels there: httpx is held at WARNING. uvicorn's line for each
+    WebSocket, which no setting of uvicorn switches off, is dropped.
     """
     formatter = JsonFormatter(service)
     root = logging.getLogger()
@@ -43,4 +53,7 @@ def install(service: str) -> None:
     for name in ("uvicorn", "uvicorn.error"):
         for handler in logging.getLogger(name).handlers:
             handler.setFormatter(formatter)
+    sockets = logging.getLogger("uvicorn.error")  # the logger uvicorn's WebSocket code writes to
+    if not any(isinstance(f, _NoSocketPaths) for f in sockets.filters):
+        sockets.addFilter(_NoSocketPaths())
     logging.getLogger("httpx").setLevel(logging.WARNING)

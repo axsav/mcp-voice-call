@@ -493,7 +493,36 @@ def test_a_release_publishes_only_after_the_ci_checks_pass():
     assert "workflow_call" in ci[True]                                   # yaml reads the key "on" as True
     jobs = release["jobs"]
     assert jobs["ci"]["uses"] == "./.github/workflows/ci.yml"
-    assert "ci" in jobs["images"]["needs"] and jobs["client"]["needs"] == "images"
+    assert "ci" in jobs["images"]["needs"] and "ci" in jobs["client-build"]["needs"]
+    assert jobs["client"]["needs"] == ["images", "client-build"]
+
+
+def test_the_job_that_can_publish_to_pypi_builds_nothing():
+    # the build runs code from the build tools; the PyPI identity is in a job that only uploads what was built
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+    publish, build = jobs["client"], jobs["client-build"]
+    assert publish["permissions"] == {"id-token": "write"} and publish["environment"] == "pypi"
+    assert all("run" not in step for step in publish["steps"])
+    assert [step["uses"].split("@")[0] for step in publish["steps"]] == [
+        "actions/download-artifact", "pypa/gh-action-pypi-publish"]
+    assert build["permissions"] == {"contents": "read"} and "environment" not in build
+    assert any(step.get("run") == "uv build" for step in build["steps"])
+    for name, job in jobs.items():
+        if name != "client":
+            assert "id-token" not in job.get("permissions", {}), name
+
+
+def test_the_build_tools_of_the_release_are_pinned():
+    import re
+
+    import tomllib
+
+    for package in ("client", "server"):
+        requires = tomllib.loads((ROOT / package / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]["requires"]
+        assert all(re.fullmatch(r"[a-z0-9-]+==[0-9.]+", r) for r in requires), (package, requires)
+    build = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]["client-build"]
+    uv = next(step for step in build["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+    assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", uv["with"]["version"])
 
 
 def test_every_action_in_the_workflows_is_pinned_to_a_commit():

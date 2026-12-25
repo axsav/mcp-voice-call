@@ -17,7 +17,7 @@ mcp-voice-call = "mcp_voice_call.__main__:main"
 mcp-voice-call-hook = "mcp_voice_call.hook:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
