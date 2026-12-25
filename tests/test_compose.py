@@ -487,6 +487,18 @@ def test_caddyfile_serves_only_the_root_on_plain_http():
     assert "header_up" not in text  # the Host header goes through as it came
 
 
+def test_the_proxy_logs_requests_from_the_network_without_the_headers_that_carry_secrets():
+    text = (ROOT / "network/Caddyfile").read_text(encoding="utf-8")
+    site, plain_http = text.split("{$MVC_PUBLIC_URL} {")[1].split("http://:80")
+    assert "log {" in site and "wrap json" in site
+    for line in ("request>headers>Authorization delete", "request>headers>Cookie delete"):
+        assert line in site, line
+    # the container's output, which compose keeps within a size limit: no file to rotate, and no way to fill the disk
+    assert not any(line.strip().startswith("output") for line in site.splitlines())
+    assert NETWORK["services"]["caddy"]["logging"] == {"driver": "local", "options": {"max-size": "10m", "max-file": "5"}}
+    assert "log" not in plain_http.split("#")[0]
+
+
 def test_a_release_publishes_only_after_the_ci_checks_pass():
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))

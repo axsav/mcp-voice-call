@@ -18,6 +18,12 @@ services:
     restart: unless-stopped
     ulimits:
       core: 0
+    # The proxy logs each request from the network: the log is kept within 50 MB, whatever the network sends.
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "5"
     environment:
       MVC_PUBLIC_URL: ${MVC_PUBLIC_URL:?set MVC_PUBLIC_URL in .env, such as https://192.168.1.50:8443}
     # The certificate is made for the host of MVC_PUBLIC_URL: https://192.168.1.50:8443 becomes 192.168.1.50

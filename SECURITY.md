@@ -65,6 +65,10 @@ With `compose.network.yaml` the server is also reached from your home network, t
 - **Keys.** Each computer that runs an agent has a key of its own (`mvc-keys add`), and one is revoked at once. Calls
   and sessions answer only to the key that made them. Failed keys and secrets from the network are answered ever more
   slowly, and a right one never is. The page's moves between devices use one-time tickets.
+- **A record of what the network asked.** The proxy writes one log line per request from the network: the time, the
+  sender's address, the method, the path, the answer's status and the browser's name. It leaves out the headers that
+  carry the key and cookies, and no secret is ever in a URL. With it you can see who tried what
+  (`docker compose logs caddy`). Docker Desktop shows its own address in place of the sender's.
 - **What the network learns.** Without a key, `/health` says only that the server is up; details stay on loopback.
 - **Docker Desktop hides the sender's address,** so no rule here depends on it: a request counts as local only if its
   `Host` is a loopback name, and anything through the proxy carries the public one.

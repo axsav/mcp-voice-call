@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Network version: the proxy logs each request from the network (time, address, method, path, status, browser
+  name; never a key), so you can see who tried what: `docker compose logs caddy`.
+
 Security fixes in the client:
 
 - On Linux and macOS the browser is no longer given the call page's link on its command line, where other users of

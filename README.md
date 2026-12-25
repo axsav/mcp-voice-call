@@ -396,6 +396,7 @@ Copy `.env.example` to `.env`, uncomment a line, then run `docker compose up -d`
 - The server listens on loopback only. The speech services publish no ports.
 - No audio or transcript is stored. Audio and text live in memory for the length of the call.
 - Logs carry call ids, states and timings. They never carry what was said or heard, the caller, the reason, or any key.
+  In the network version the proxy also logs each request from the network (time, address, method, path and status).
 - Speech recognition and synthesis run on your GPU or CPU. No audio leaves your computer because of this software.
 - **The transcript reaches your agent's model provider.** What you say is sent to the agent's session as text, like
   anything you type to it.
