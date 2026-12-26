@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-26)
 
 - Network version: the proxy logs each request from the network (time, address, method, path, status, browser
   name; never a key), so you can see who tried what: `docker compose logs caddy`.
