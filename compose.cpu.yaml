@@ -11,7 +11,7 @@ services:
       MVC_STT_TIMEOUT_S: ${MVC_STT_TIMEOUT_S:-60}  # a CPU listens more slowly than a GPU
 
   stt:
-    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.1}-cpu
+    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.2}-cpu
     build:
       dockerfile: Dockerfile.cpu  # the context and additional_contexts come from compose.yaml
     deploy: !reset {}  # no GPU reservation
@@ -20,7 +20,7 @@ services:
       MVC_STT_COMPUTE: ${MVC_STT_COMPUTE:-int8}
 
   tts:
-    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.1}-cpu
+    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.2}-cpu
     build:
       dockerfile: Dockerfile.cpu
     deploy: !reset {}  # no GPU reservation

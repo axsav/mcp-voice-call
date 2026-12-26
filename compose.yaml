@@ -21,13 +21,13 @@ x-gpu: &gpu
 services:
   server:
     <<: *common
-    image: ghcr.io/axsav/mcp-voice-call-server:${MVC_VERSION:-0.1.1}
+    image: ghcr.io/axsav/mcp-voice-call-server:${MVC_VERSION:-0.1.2}
     build:
       context: server
       additional_contexts:
         notices: .  # THIRD_PARTY_NOTICES.md lives in the repo root, outside the build context
       args:
-        VERSION: ${MVC_VERSION:-0.1.1}
+        VERSION: ${MVC_VERSION:-0.1.2}
     # Docker Desktop on Windows and macOS ignores ownership; on Linux set MVC_UID and MVC_GID in .env (id -u, id -g).
     user: "${MVC_UID:-1000}:${MVC_GID:-1000}"
     environment:
@@ -59,13 +59,13 @@ services:
 
   stt:
     <<: [*common, *gpu]
-    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.1}
+    image: ghcr.io/axsav/mcp-voice-call-stt:${MVC_VERSION:-0.1.2}
     build:
       context: speech/stt
       additional_contexts:
         notices: .  # THIRD_PARTY_NOTICES.md lives in the repo root, outside the build context
       args:
-        VERSION: ${MVC_VERSION:-0.1.1}
+        VERSION: ${MVC_VERSION:-0.1.2}
     volumes:
       - models:/models
     healthcheck:
@@ -81,13 +81,13 @@ services:
 
   tts:
     <<: [*common, *gpu]
-    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.1}
+    image: ghcr.io/axsav/mcp-voice-call-tts:${MVC_VERSION:-0.1.2}
     build:
       context: speech/tts
       additional_contexts:
         notices: .  # THIRD_PARTY_NOTICES.md lives in the repo root, outside the build context
       args:
-        VERSION: ${MVC_VERSION:-0.1.1}
+        VERSION: ${MVC_VERSION:-0.1.2}
     volumes:
       - models:/models
     healthcheck:

@@ -1,6 +1,6 @@
 [project]
 name = "mcp-voice-call"
-version = "0.1.1"
+version = "0.1.2"
 description = "MCP client for mcp-voice-call: lets an agent phone its user through a call page in the local browser"
 readme = "README.md"
 license = "Apache-2.0"
