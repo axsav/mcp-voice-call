@@ -17,6 +17,21 @@
 {$MVC_PUBLIC_URL} {
 	tls internal
 	reverse_proxy server:8765
+	# One JSON line per request from the network, on the container's output (docker compose logs caddy), which
+	# compose.network.yaml keeps within a size limit: when, from where, what was asked and the answer. Never a key: the request headers that carry secrets are left out, and no
+	# secret is ever in a URL.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>Sec-Websocket-Key delete
+				request>tls delete
+				resp_headers delete
+			}
+		}
+	}
 }
 
 # Plain HTTP serves the root certificate and nothing else, so a device can fetch it before it trusts anything.

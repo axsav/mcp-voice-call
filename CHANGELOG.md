@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Network version: the proxy logs each request from the network (time, address, method, path, status, browser
+  name; never a key), so you can see who tried what: `docker compose logs caddy`.
+
 Security fixes in the client:
 
 - On Linux and macOS the browser is no longer given the call page's link on its command line, where other users of
@@ -10,6 +13,18 @@ Security fixes in the client:
   answer is dropped.
 - The client refuses a `server_url` that uses plain `http` for another computer, so the key is never sent
   unprotected. Use the server's `https` address (the network version).
+
+Hardening elsewhere:
+
+- The listening and speaking services answer only a request whose `Host` is an IP address, a name without a dot or a private-network name,
+  and only a body with the content type the server sends. A web page in your browser can no longer keep them busy
+  where Docker lets the host reach a container (Linux). If you set `MVC_STT_URL` or `MVC_TTS_URL` to a public name with a
+  dot in it, use the IP address or a short name.
+- The server no longer logs the web server's line for each socket, which carried a path the client chose.
+- The release builds the client package in a job that cannot publish, and the job that publishes runs no build.
+  The build tool versions are pinned.
+- `SECURITY.md` and the setup page say plainly that a device which trusts the server's certificate authority accepts
+  any site that authority vouches for.
 
 ## 0.1.1 (2026-12-24)
 

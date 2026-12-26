@@ -43,6 +43,8 @@ def render(public_host: str, cert_port: int, fingerprint: "str | None") -> str:
 <body>
 <h1>Set up a device for the network version</h1>
 <p>A device must trust this server's certificate authority once. Then the call page opens with no warning.</p>
+<p>A device that trusts this authority accepts any site it vouches for, not only this server. Install it only on
+devices you own, and keep the server's <code>caddy-data</code> volume private: it holds the authority's key.</p>
 {top}
 <h2>iPhone</h2>
 <ol>
